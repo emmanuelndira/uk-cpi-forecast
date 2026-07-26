@@ -1,0 +1,50 @@
+[project]
+name = "uk-cpi-forecast"
+version = "1.0.0"
+description = "Reproducible 12-month-ahead forecasts of the UK Consumer Prices Index from ONS data"
+requires-python = ">=3.11"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+extend-exclude = [".venv", "outputs", "data/processed"]
+
+[tool.ruff.lint]
+select = [
+    "E",    # pycodestyle errors
+    "W",    # pycodestyle warnings
+    "F",    # pyflakes
+    "I",    # import sorting
+    "B",    # bugbear, catches likely bugs
+    "UP",   # pyupgrade
+    "C4",   # comprehension style
+    "SIM",  # simplifiable code
+    "RET",  # return statement consistency
+    "ARG",  # unused arguments
+    "PD",   # pandas antipatterns
+    "NPY",  # numpy antipatterns
+]
+ignore = [
+    # The plotting module must set the matplotlib backend before importing pyplot,
+    # so its imports cannot all sit at the top of the file.
+    "E402",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests legitimately compare against hand-written constants and use fixtures whose
+# arguments look unused to static analysis.
+"tests/*" = ["ARG001", "ARG002"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+filterwarnings = [
+    # statsmodels emits convergence and frequency warnings during the order search;
+    # they are expected and handled where they matter.
+    "ignore::UserWarning",
+    "ignore::RuntimeWarning",
+    "ignore::FutureWarning",
+]
