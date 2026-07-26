@@ -6,7 +6,7 @@ URL:    https://www.ons.gov.uk/economy/inflationandpriceindices/timeseries/d7bt/
 Licence: Open Government Licence v3.0.
 
 The monthly values below are transcribed from the ONS "full unfiltered time series"
-(Jan 1988 - May 2026). This script writes them to cpi_d7bt_mm23.csv with an ISO date
+(January 1988 to May 2026). This script writes them to cpi_d7bt_mm23.csv with an ISO date
 column so the rest of the pipeline never depends on network access to ons.gov.uk.
 
 Re-running this against a fresh ONS download is the only manual step; everything

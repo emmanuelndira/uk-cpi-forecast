@@ -261,6 +261,19 @@ Permutation importance is measured out of sample and reported alongside the chea
 impurity-based measure, because the two frequently disagree and permutation importance
 is closer to what a reader means by the word.
 
+The importance ranking also explains why this model loses. The top features are month
+dummies, not lagged changes: December and March dominate, with the first lagged
+difference far behind. Since the target is next month's change, those two dummies are
+picking up the January sales discounting and the April reset of regulated prices,
+duties and VAT-sensitive items, which are the two largest seasonal movements in UK
+consumer prices.
+
+In other words the learner is spending most of its capacity rediscovering the seasonal
+pattern that SARIMA and ETS encode structurally for free, and it has little left over
+for anything else. That is a satisfying diagnosis rather than a mystery: on a strongly
+seasonal series, a model that must learn seasonality from dummies starts a long way
+behind one built around it.
+
 ---
 
 ## 4. Uncertainty, the part that matters most

@@ -1,0 +1,112 @@
+{
+  "n_candidates": 24,
+  "n_splits": 5,
+  "test_size_months": 12,
+  "best_params": {
+    "n_estimators": 200,
+    "learning_rate": 0.05,
+    "max_depth": 2,
+    "subsample": 0.9
+  },
+  "best_cv_mae": 0.00287205937429946,
+  "config_default_params": {
+    "n_estimators": 400,
+    "learning_rate": 0.05,
+    "max_depth": 3,
+    "subsample": 0.9
+  },
+  "config_default_cv_mae": 0.0030429533789191865,
+  "improvement_vs_default_pct": 5.6160572752654385,
+  "ranking": [
+    {
+      "params": {
+        "n_estimators": 200,
+        "learning_rate": 0.05,
+        "max_depth": 2,
+        "subsample": 0.9
+      },
+      "cv_mae": 0.00287205937429946
+    },
+    {
+      "params": {
+        "n_estimators": 400,
+        "learning_rate": 0.05,
+        "max_depth": 2,
+        "subsample": 0.9
+      },
+      "cv_mae": 0.002894086393936908
+    },
+    {
+      "params": {
+        "n_estimators": 200,
+        "learning_rate": 0.05,
+        "max_depth": 2,
+        "subsample": 0.8
+      },
+      "cv_mae": 0.0029022899517881996
+    },
+    {
+      "params": {
+        "n_estimators": 400,
+        "learning_rate": 0.05,
+        "max_depth": 2,
+        "subsample": 0.8
+      },
+      "cv_mae": 0.002902620692412531
+    },
+    {
+      "params": {
+        "n_estimators": 200,
+        "learning_rate": 0.05,
+        "max_depth": 3,
+        "subsample": 0.8
+      },
+      "cv_mae": 0.0029298742848483717
+    },
+    {
+      "params": {
+        "n_estimators": 200,
+        "learning_rate": 0.03,
+        "max_depth": 3,
+        "subsample": 0.9
+      },
+      "cv_mae": 0.0029404157926215895
+    },
+    {
+      "params": {
+        "n_estimators": 200,
+        "learning_rate": 0.03,
+        "max_depth": 3,
+        "subsample": 0.8
+      },
+      "cv_mae": 0.0029461802565419197
+    },
+    {
+      "params": {
+        "n_estimators": 400,
+        "learning_rate": 0.05,
+        "max_depth": 3,
+        "subsample": 0.8
+      },
+      "cv_mae": 0.0029472810077716353
+    },
+    {
+      "params": {
+        "n_estimators": 200,
+        "learning_rate": 0.03,
+        "max_depth": 2,
+        "subsample": 0.8
+      },
+      "cv_mae": 0.002949054747665407
+    },
+    {
+      "params": {
+        "n_estimators": 400,
+        "learning_rate": 0.03,
+        "max_depth": 2,
+        "subsample": 0.9
+      },
+      "cv_mae": 0.0029498933248781932
+    }
+  ]
+}
