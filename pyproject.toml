@@ -41,6 +41,10 @@ known-first-party = ["src"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+# The tests import `src` from the repository root. `python -m pytest` puts the
+# working directory on sys.path but the bare `pytest` entry point does not, so
+# without this the suite only collects under one of the two invocations.
+pythonpath = ["."]
 filterwarnings = [
     # statsmodels emits convergence and frequency warnings during the order search;
     # they are expected and handled where they matter.
