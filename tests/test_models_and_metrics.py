@@ -3,7 +3,7 @@ import pandas as pd
 import pytest
 
 from src import load_config
-from src.evaluate import mae, rmse, mape, index_metrics
+from src.evaluate import index_metrics, mae, mape, rmse
 from src.models import SeasonalNaiveDrift, build_models
 
 

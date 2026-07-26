@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 
 from src import load_config
-from src.features import make_supervised, feature_columns
+from src.features import feature_columns, make_supervised
 
 
 def _toy_series(n=60):
