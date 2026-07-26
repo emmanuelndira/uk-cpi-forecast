@@ -1,0 +1,45 @@
+# -----------------------------------------------------------------------------
+# Configuration for the UK CPI forecasting pipeline.
+# Every tunable lives here so the code stays parameter-free and reproducible.
+# -----------------------------------------------------------------------------
+
+data:
+  raw_path: data/raw/cpi_d7bt_mm23.csv
+  processed_path: data/processed/cpi_monthly.csv
+  date_col: date
+  value_col: cpi_index
+  series_id: D7BT
+  series_name: "CPI INDEX 00: ALL ITEMS (2015=100)"
+  source: "ONS series D7BT, dataset MM23. Open Government Licence v3.0."
+
+forecast:
+  horizon: 12          # months ahead to forecast
+  log_transform: true  # model log(index) to stabilise variance, then invert
+
+backtest:
+  # Expanding-window, rolling-origin evaluation.
+  initial_train_end: "2012-12-01"  # first origin trains on data up to here
+  step_months: 3                    # move the origin forward this many months
+  horizon: 12
+
+features:                # for the gradient-boosting model
+  lags: [1, 2, 3, 6, 12, 13]
+  rolling_windows: [3, 12]
+  add_month_dummies: true
+
+models:
+  seasonal_naive:
+    drift: true
+  sarima:
+    order: [1, 1, 1]
+    seasonal_order: [0, 1, 1, 12]
+  gradient_boosting:
+    n_estimators: 400
+    learning_rate: 0.05
+    max_depth: 3
+    subsample: 0.9
+    random_state: 42
+
+output:
+  figures_dir: outputs/figures
+  metrics_dir: outputs/metrics
