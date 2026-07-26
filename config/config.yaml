@@ -21,18 +21,67 @@ backtest:
   initial_train_end: "2012-12-01"  # first origin trains on data up to here
   step_months: 3                    # move the origin forward this many months
   horizon: 12
+  interval_alpha: 0.05              # 0.05 gives nominal 95% prediction intervals
 
 features:                # for the gradient-boosting model
   lags: [1, 2, 3, 6, 12, 13]
   rolling_windows: [3, 12]
   add_month_dummies: true
 
+exogenous:
+  # Monthly ONS drivers that plausibly lead CPI. See DATA_SOURCE.md for provenance.
+  raw_path: data/raw/exog_monthly.csv
+  columns: [unemployment_rate, awe_regular_pay_growth, ppi_input_index]
+  # Every regressor is lagged by this many months. Setting the lag equal to the
+  # forecast horizon guarantees that a forecast made at origin T only ever reads
+  # driver values from T or earlier, so the backtest cannot leak the future.
+  lag_months: 12
+  # KAI9 (average weekly earnings) only starts in March 2001, which bounds how far
+  # back any model using the full driver set can be trained.
+  min_train_start: "2002-04-01"
+
+uncertainty:
+  quantiles: [0.05, 0.25, 0.5, 0.75, 0.95]
+  # Split-conformal calibration uses the most recent N rolling-origin residuals
+  # per horizon to size intervals empirically rather than assuming normality.
+  conformal_calibration_origins: 24
+
+tuning:
+  # Time-series cross-validation for the gradient-boosting model.
+  n_splits: 5
+  test_size_months: 12
+  param_grid:
+    n_estimators: [200, 400]
+    learning_rate: [0.03, 0.05, 0.1]
+    max_depth: [2, 3]
+    subsample: [0.8, 0.9]
+
+diagnostics:
+  acf_lags: 36
+  ljung_box_lags: [12, 24]
+  order_search:
+    max_p: 2
+    max_q: 2
+    max_seasonal_p: 1
+    max_seasonal_q: 1
+    criterion: aic
+
 models:
   seasonal_naive:
     drift: true
   sarima:
+    # Orders are chosen from evidence, not assumed. ADF and KPSS agree the log index
+    # needs one regular and one seasonal difference (d=1, D=1). Given that, a grid
+    # search over p, q, P, Q ranks SARIMA(1,1,1)(1,1,1,12) first on AIC, on BIC, and
+    # on rolling-origin backtest MAE. See src/diagnostics.py and REPORT.md.
     order: [1, 1, 1]
-    seasonal_order: [0, 1, 1, 12]
+    seasonal_order: [1, 1, 1, 12]
+  ets:
+    # Holt-Winters: additive damped trend with additive seasonality on the log index.
+    trend: add
+    damped_trend: true
+    seasonal: add
+    seasonal_periods: 12
   gradient_boosting:
     n_estimators: 400
     learning_rate: 0.05
