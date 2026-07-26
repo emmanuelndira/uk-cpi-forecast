@@ -1,74 +1,136 @@
-# UK CPI Forecasting — a reproducible analytical pipeline
+# UK CPI forecasting, a reproducible analytical pipeline
 
-Forecasting the UK Consumer Prices Index (CPI) 12 months ahead from official ONS
-data, built as a reproducible analytical pipeline (RAP): configuration-driven,
-modular, tested, and reproducible from a single command.
+Forecasting the UK Consumer Prices Index twelve months ahead from official ONS data,
+built as a reproducible analytical pipeline (RAP): configuration driven, modular,
+tested, and reproducible from a single command.
 
-The question it answers: **given the CPI index up to today, what is the index — and
-the year-on-year inflation rate — likely to be over the next 12 months, and how much
-can we trust that forecast?**
+The question it answers: **given the CPI index up to today, what is the index, and the
+year-on-year inflation rate, likely to be over the next twelve months, and how much can
+we trust that forecast?**
 
 ```bash
 pip install -r requirements.txt
 python run.py
 ```
 
-That reproduces every figure and metric below from the committed raw data.
+That reproduces every figure and metric below from the committed raw data, with no
+network access and no manual steps.
+
+**[Read the full report](REPORT.md)** for the method, the evidence and the limitations.
 
 ---
 
 ## Results
 
-Models are evaluated with an **expanding-window, rolling-origin backtest** across
-**54 forecast origins (Dec 2012 → Mar 2026)**. At each origin the model sees only the
-data available at that point, forecasts 12 months ahead, and is scored against the
-eventual outturn. This avoids look-ahead leakage and reports a distribution of
-out-of-sample errors rather than one lucky split.
+Five models evaluated on an **expanding-window, rolling-origin backtest** across **54
+forecast origins from December 2012 to March 2026**. At each origin the model sees only
+the data available at that point, forecasts twelve months ahead, and is scored against
+the eventual outturn.
 
-| Model | Index MAE | YoY-rate MAE (pp) | vs. baseline |
+| Model | Index MAE | YoY rate MAE (pp) | vs baseline |
 |---|---|---|---|
-| Seasonal-naive + drift (baseline) | 2.11 | 1.87 | — |
-| **SARIMA (1,1,1)(0,1,1)₁₂** | **1.25** | **1.08** | **+40.7%** |
-| Gradient boosting (lag features) | 1.26 | 1.10 | +40.4% |
-
-Read the YoY column as: *twelve months out, the SARIMA forecast of the inflation rate
-is within roughly 1.1 percentage points of the outturn on average* — a meaningful
-improvement on the ~1.9pp you get from naively repeating last year's pattern.
-
-Both models beat the baseline by ~40%. SARIMA edges the gradient-boosting learner
-here, which is the honest and expected outcome: on a single, clean, strongly seasonal
-macro series, a well-specified classical model is hard to beat, and saying so is part
-of the analysis.
-
-![CPI index, 1988–2026](outputs/figures/series_overview.png)
+| **ETS (Holt-Winters)** | **1.101** | **0.94** | **+47.9%** |
+| SARIMAX (lagged ONS drivers) | 1.146 | 0.99 | +45.8% |
+| SARIMA(1,1,1)(1,1,1)₁₂ | 1.227 | 1.06 | +42.0% |
+| Gradient boosting | 1.261 | 1.10 | +40.4% |
+| Seasonal naive with drift (baseline) | 2.114 | 1.87 | baseline |
 
 ![Model comparison](outputs/figures/model_comparison.png)
 
-![12-month backtest window from June 2023](outputs/figures/backtest_window.png)
+Three findings worth stating plainly:
 
-![Forward 12-month forecast](outputs/figures/forward_forecast.png)
+**Exponential smoothing wins, and that was not the expectation.** ETS beats the
+carefully specified SARIMA by 10%. The gradient-boosting learner comes last of the four
+real contenders even after a proper hyperparameter search. On a single, clean, strongly
+seasonal macro series with a few hundred observations, classical methods are hard to
+beat, and reporting that is part of the analysis.
+
+**The exogenous drivers help, modestly.** SARIMAX improves on the equivalent univariate
+SARIMA by 6.6%. Real, but smaller than the gap between SARIMA and plain ETS.
+
+**The published uncertainty was too confident.** The nominal 95% prediction interval
+contained the outturn only 83.2% of the time, degrading to 78% at a twelve month
+horizon. Conformal calibration lifts that to 91.3%. This is the most important result
+in the project.
+
+![Calibration](outputs/figures/calibration.png)
+
+---
+
+## What makes this more than a forecast
+
+### The specification is derived, not asserted
+
+ADF and KPSS agree the log index needs one regular and one seasonal difference. A grid
+search over 35 candidate orders then ranks **SARIMA(1,1,1)(1,1,1)₁₂** first on AIC, on
+BIC, and on out-of-sample backtest error. A test asserts the config still matches what
+the search selects, so a future data refresh cannot silently invalidate the
+justification.
+
+![ACF and PACF](outputs/figures/diagnostics_acf_pacf.png)
+
+Residual diagnostics are reported including the unflattering ones. Ljung-Box fails
+marginally at the 5% level, and Jarque-Bera rejects normality decisively with kurtosis
+of 9.4. The largest residuals are identifiable events: the 1991 VAT rise and the two
+2022 Ofgem energy price cap increases.
+
+![Residual diagnostics](outputs/figures/diagnostics_residuals.png)
+
+### Uncertainty is measured, not assumed
+
+The residual normality test above is precisely why the Gaussian intervals fail. Three
+things follow from it:
+
+* **Empirical coverage** of every interval, overall and by horizon.
+* **Split conformal intervals** calibrated on past out-of-sample errors, needing no
+  distributional assumption. Evaluated strictly out of sample, calibrating only on
+  origins before the one being scored.
+* **Pinball loss** on quantile forecasts, the proper scoring rule. The quantile
+  gradient-boosting model beats the SARIMA's Gaussian quantiles by 17%, so the worst
+  point forecaster here is the best at quantifying its own uncertainty.
+
+### The exogenous model provably cannot see the future
+
+Drivers are lagged by a full forecast horizon, so a forecast made at origin `T` reads
+only driver values from `T` or earlier. The driver history is also truncated at the
+origin before any processing.
+
+The claim is verified rather than asserted. The test suite corrupts every driver value
+after the origin and requires the forecast to be unchanged. That test was itself checked
+against a deliberately leaky variant to confirm it can fail:
+
+| Variant | Forecast change when the future is corrupted |
+|---|---|
+| Shipped design | **0.000** |
+| Leaky variant (1 month lag, no truncation) | 110.3 index points |
 
 ---
 
 ## Approach
 
-**Data.** ONS series `D7BT` (CPI All Items index, 2015 = 100), monthly, Jan 1988 –
-May 2026 (461 observations), under the Open Government Licence. See
-[`DATA_SOURCE.md`](DATA_SOURCE.md). The series is validated on load — continuous
-monthly frequency, no gaps, positive values — before anything downstream runs.
+**Data.** ONS series `D7BT` (CPI all items, 2015 = 100), monthly, January 1988 to May
+2026. Three exogenous drivers: `MGSX` (unemployment rate), `KAI9` (average weekly
+earnings regular pay growth) and `GHIP` (producer input prices). All under the Open
+Government Licence v3.0. See [`DATA_SOURCE.md`](DATA_SOURCE.md). Series are validated on
+load for continuous monthly frequency, no gaps and positive values.
 
 **Models.**
-- *Seasonal-naive with drift* — the baseline that must be beaten before any model earns its place.
-- *SARIMA* — seasonal ARIMA on the log index; differencing handles the trend and the annual seasonal cycle, and it provides principled prediction intervals.
-- *Gradient boosting* — trees over engineered lag/rolling/seasonal features, predicting the month-on-month change and applied recursively for multi-step forecasts.
 
-**Evaluation.** Rolling-origin backtest with metrics on both the index level (MAE,
-RMSE, MAPE) and the derived year-on-year inflation rate (MAE in percentage points),
-plus error broken down by forecast horizon.
+* *Seasonal naive with drift*, the baseline any real model must beat.
+* *SARIMA*, orders chosen by the diagnostics above, with principled prediction
+  intervals.
+* *ETS (Holt-Winters)*, additive damped trend with additive seasonality, a second
+  classical opinion reached by a different route.
+* *SARIMAX*, the same orders plus lagged ONS drivers.
+* *Gradient boosting*, trees over engineered lag features, predicting the
+  month-on-month change and applied recursively, plus a quantile variant.
 
-**Reproducibility.** All choices — model orders, feature lags, backtest window,
-horizon — live in [`config/config.yaml`](config/config.yaml). No magic numbers are
-buried in code. A fresh clone produces identical outputs.
+**Evaluation.** Rolling-origin backtest emitting one tidy row per model, origin and
+horizon. Coverage, pinball loss and conformal calibration are all computed from that
+single table, so no result comes from a different evaluation than the headline numbers.
+
+**Reproducibility.** Every choice lives in [`config/config.yaml`](config/config.yaml).
+No magic numbers are buried in code.
 
 ---
 
@@ -76,46 +138,56 @@ buried in code. A fresh clone produces identical outputs.
 
 ```
 uk-cpi-forecast/
-├── config/config.yaml         # single source of truth for all parameters
-├── data/
-│   ├── raw/                    # ONS series + the script that builds the CSV
-│   └── processed/              # validated series (regenerated)
+├── config/config.yaml          # single source of truth for all parameters
+├── data/raw/                   # ONS series + the scripts that build the CSVs
 ├── src/
-│   ├── data.py                # load + validate + YoY helper
-│   ├── features.py            # supervised feature engineering (no leakage)
-│   ├── models.py              # baseline / SARIMA / gradient boosting
-│   ├── backtest.py            # rolling-origin evaluation engine
-│   ├── evaluate.py            # index + inflation-rate metrics
-│   ├── plots.py               # figures
-│   └── pipeline.py            # orchestration
-├── tests/                     # pytest: validation, leakage, metrics, model contract
-├── outputs/                   # figures + metrics (regenerated)
-├── run.py                     # entry point
-└── requirements.txt
+│   ├── data.py                 # load, validate, year-on-year helper
+│   ├── diagnostics.py          # ADF, KPSS, ACF/PACF, STL, residuals, order search
+│   ├── exog.py                 # lagged exogenous drivers, leakage-free by design
+│   ├── features.py             # supervised feature engineering
+│   ├── models.py               # baseline / SARIMA / ETS / SARIMAX / gradient boosting
+│   ├── backtest.py             # rolling-origin engine, tidy records
+│   ├── uncertainty.py          # coverage, conformal intervals, pinball loss
+│   ├── tuning.py               # time-series CV, hyperparameter search, importance
+│   ├── evaluate.py             # index and inflation-rate metrics
+│   ├── plots.py                # figures
+│   └── pipeline.py             # orchestration
+├── tests/                      # 42 tests, including the leakage proof
+├── outputs/                    # figures + metrics (regenerated)
+├── REPORT.md                   # the full written analysis
+└── run.py                      # entry point
 ```
 
-## Tests
+## Development
 
 ```bash
-python -m pytest
+make setup   # install runtime and dev dependencies
+make test    # 42 tests
+make lint    # ruff
+make run     # the full analysis
+make data    # refresh the committed CSVs from the ONS website
 ```
 
-Covers data validation, absence of future leakage in the feature matrix, metric
-correctness against hand-computed values, and the model forecast contract.
+Continuous integration runs the linter and the tests on Python 3.11 and 3.12, and
+separately reproduces the entire analysis from a clean checkout.
 
 ---
 
-## Notes and honest limitations
+## Honest limitations
 
-- The index is highly seasonal and, over 40 years, close to a smooth exponential
-  trend; that is exactly the regime where SARIMA is strong, so its win over the ML
-  model is unsurprising rather than a failure of the learner.
-- A single univariate series has a ceiling. The natural next step is exogenous
-  drivers (energy prices, wage growth, GBP) via `SARIMAX` — the code path already
-  supports adding regressors.
-- Prediction intervals are the model's own; they widen sensibly with horizon but
-  assume the estimated error structure holds, which breaks around genuine shocks
-  (visible in the 2022 surge).
+* Residuals still show mild autocorrelation, so the specification is good but not
+  complete.
+* Conformal coverage reaches 91.3% against a nominal 95%, so the intervals should be
+  read as roughly 90%.
+* 54 overlapping origins is not many independent observations, and the 2021 to 2023
+  surge dominates the error distribution. The gap between ETS and SARIMAX is not large
+  enough to call decisively.
+* No monetary policy, exchange rate or expectations channel. Even SARIMAX uses only
+  three drivers at a twelve month lag.
+* The analysis uses the current data vintage rather than data as first published, a
+  mild optimism common to most published backtests.
 
-*Data: Office for National Statistics, series D7BT. Contains public sector
-information licensed under the Open Government Licence v3.0.*
+Full discussion, and what I would do next, in [REPORT.md](REPORT.md).
+
+*Data: Office for National Statistics. Contains public sector information licensed under
+the Open Government Licence v3.0.*
