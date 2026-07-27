@@ -4,5 +4,9 @@ numpy==2.4.4
 pandas==3.0.2
 pytest==9.1.1
 scikit-learn==1.8.0
-scipy==1.18.0
+# scipy 1.18 requires Python >= 3.12. The project only uses scipy.stats.norm,
+# which is unchanged across both releases, so 3.11 pins the last release that
+# supports it rather than dropping the interpreter.
+scipy==1.17.1; python_version < "3.12"
+scipy==1.18.0; python_version >= "3.12"
 statsmodels==0.14.6
